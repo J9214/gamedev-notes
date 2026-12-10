@@ -2,7 +2,7 @@
 
 - 모든 강의를 실제 렌더러로 그려 콘솔 오류(잘못된 SVG 좌표 등)가 없는지
 - 강의 속 애니메이션을 전부 붙여 처음부터 끝까지, 모드별로 그려 보기
-- 단어장 · 추가 학습 · 복습 · 모의면접 탭이 열리는지
+- 단어장 · 복습 · 모의면접 탭이 열리는지
 - 카드에서 강의를 열고 닫을 수 있는지
 사용법: python tests/smoke_test.py
 """
@@ -69,7 +69,7 @@ def main():
         }""")
 
         # 2) 탭 전환
-        for tab in ['#tLearn', '#tReview', '#tIv', '#tMain']:
+        for tab in ['#tReview', '#tIv', '#tMain']:
             page.click(tab)
             page.wait_for_timeout(300)
 

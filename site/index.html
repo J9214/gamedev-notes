@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>개발 지식 단어장</title>
-<meta name="claude:search" content="게임 클라이언트·서버 개발 공부 내용을 분야별 용어와 한 줄 요약으로 정리한 단어장 페이지. 한 줄 요약의 리마인드 보기와 원리·예시까지 담은 상세 보기를 토글로 바꿀 수 있고, 검색, 분야 필터, 뜻 가리기 퀴즈 모드, 랜덤 플래시카드, 외운 용어 체크 기능이 있고, 아직 배우지 않은 개념을 모은 추가 학습 탭에서 학습 완료를 누르면 단어장으로 옮겨진다. 알고리즘·자료구조 등 일부 용어는 그림과 C++ 코드가 담긴 강의 패널을 연다. 얼음빛 배경에 큰 인덱스 카드가 놓인 모습의 용어집, 플래시카드, 치트시트.">
+<meta name="description" content="게임 클라이언트 개발을 준비하며 정리한 C++ · 자료구조 · 알고리즘 · 운영체제 · 네트워크 · 그래픽스 · 언리얼 용어집과 강의. 한 줄 요약과 상세 설명, 그림과 애니메이션, 실행해서 검증한 C++ 예제, 간격 반복 복습, 모의면접 질문을 담았어요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday study tool, calm and dense
    IDEA a ring-bound vocabulary deck of index cards, filed by subject
    PICTURE one large index card (random flashcard) you flip to check yourself
-   COLOUR ice ground, deep ink, hot pink only for "헷갈렸던 것"
+   COLOUR ice ground, deep ink, hot pink only for "헷갈리기 쉬운 것"
    TYPE Space Grotesk for latin terms + IBM Plex Sans KR
    LAYOUT title + controls left, big card right; stacks title, card, controls on phone */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#071b24);--ice:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f2f7);--mute:light-dark(#4b6470,#93b0bb);--line:light-dark(#c9e2ea,#1d3b47);--card:light-dark(#ffffff,#0c2a36);--pink:#ff2e7e;--pinkbg:light-dark(#ffe3ee,#3a1427);--ok:light-dark(#0a7a5c,#5fd3ad)}
@@ -76,9 +76,9 @@ h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margi
 <div class="topin">
 <div>
 <h1>개발 지식 단어장</h1>
-<p class="lead">게임 클라이언트 개발을 준비하며 공부한 C++·CS·그래픽스·언리얼·서버 내용을 분야별 용어로 정리했어요. 리마인드는 한 줄 요약, 상세는 원리·예시·주의점까지 보여 줘요. 아직 모르는 개념은 추가 학습 요망 탭에 따로 모아 뒀어요.</p>
+<p class="lead">게임 클라이언트 개발을 준비하며 공부한 C++·CS·그래픽스·언리얼·서버 내용을 분야별 용어로 정리했어요. 리마인드는 한 줄 요약, 상세는 원리·예시·주의점까지 보여 줘요.</p>
 <div class="stats" id="stats"></div>
-<p class="src">분홍 표시 <span class="warn">헷갈렸던 것</span> 은 공부하며 자주 헷갈렸던 개념이에요.</p>
+<p class="src">분홍 표시 <span class="warn">헷갈리기 쉬운 것</span> 은 서로 혼동하기 쉬워서 주의할 점을 따로 적어 둔 개념이에요.</p>
 </div>
 <div class="deck">
 <article class="big" id="big" aria-live="polite">
@@ -117,12 +117,12 @@ h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margi
 </style>
 <nav class="bar" aria-label="필터">
 <div class="barin">
-<div class="tabs" role="tablist" aria-label="보기 탭"><button type="button" role="tab" id="tMain" aria-selected="true">단어장 <small id="cMain"></small></button><button type="button" role="tab" id="tLearn" aria-selected="false">추가 학습 요망 <small id="cLearn"></small></button><button type="button" role="tab" id="tReview" aria-selected="false">복습 <small id="cReview"></small></button><button type="button" role="tab" id="tIv" aria-selected="false">면접 질문 <small id="cIv"></small></button></div>
+<div class="tabs" role="tablist" aria-label="보기 탭"><button type="button" role="tab" id="tMain" aria-selected="true">단어장 <small id="cMain"></small></button><button type="button" role="tab" id="tReview" aria-selected="false">복습 <small id="cReview"></small></button><button type="button" role="tab" id="tIv" aria-selected="false">면접 질문 <small id="cIv"></small></button></div>
 <div class="r1">
 <div class="seg" role="group" aria-label="보기 방식"><button type="button" id="vR" aria-pressed="true">리마인드</button><button type="button" id="vD" aria-pressed="false">상세</button></div>
 <input id="q" type="search" placeholder="용어나 설명 검색 (예: vtable, 다익스트라, 영속성)" autocomplete="off" aria-label="검색">
 <label class="tg mo-only"><input type="checkbox" id="mHide">뜻 가리기</label>
-<label class="tg mo-only"><input type="checkbox" id="mWarn">헷갈렸던 것만</label>
+<label class="tg mo-only"><input type="checkbox" id="mWarn">헷갈리기 쉬운 것만</label>
 <label class="tg mo-only"><input type="checkbox" id="mKnown">외운 것 숨기기</label>
 <label class="tg"><input type="checkbox" id="mLec">강의 있는 것만</label>
 </div>
@@ -147,8 +147,8 @@ main{padding:8px max(5vw,16px) 64px}
 .c.k{opacity:.55}
 .ck{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer;color:var(--mute);font-size:16px;line-height:1}
 .ck[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
-body.hide:not(.learn) .c:not(.open) p,body.hide:not(.learn) .c:not(.open) .n{color:transparent;text-shadow:0 0 10px color-mix(in srgb,var(--ink) 40%,transparent);user-select:none}
-body.hide:not(.learn) .c{cursor:pointer}
+body.hide .c:not(.open) p,body.hide .c:not(.open) .n{color:transparent;text-shadow:0 0 10px color-mix(in srgb,var(--ink) 40%,transparent);user-select:none}
+body.hide .c{cursor:pointer}
 .c .dt{display:none;margin:8px 0 0;padding-top:8px;border-top:1px dashed var(--line);font-size:15px;line-height:1.7}
 body.det .c .dt,.c.x .dt{display:block}
 body.det .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))}
@@ -161,21 +161,7 @@ body.det .mo{display:none}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pink)}
 .tabs button:focus-visible{outline:3px solid var(--pink);outline-offset:-3px}
 .tabs small{font-weight:500;font-size:13px;font-variant-numeric:tabular-nums}
-body.learn .mo-only,body.learn .seg{display:none}
-body.learn .c .dt{display:block}
-body.learn .c{padding-right:14px}
-body.learn .c .mo{display:none}
-body.learn .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))}
-.intro{max-width:1240px;margin:24px auto 0;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;background:var(--ice);border-radius:12px;padding:16px 20px}
-.intro p{margin:0;max-width:62ch}
-.prog{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);white-space:nowrap}
-.prog i{display:block;width:160px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
-.prog i b{display:block;height:100%;background:var(--pink)}
-.done{margin-top:10px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;font-weight:500;font-size:14px}
-.done:hover{background:color-mix(in srgb,var(--ink) 85%,var(--pink))}
-.tagn{display:inline-block;margin-left:6px;font-size:12px;font-weight:500;color:var(--ok);border:1px solid var(--ok);border-radius:5px;padding:0 5px;vertical-align:2px}
-.undo{display:block;margin-top:6px;padding:0;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline;cursor:pointer;min-height:28px}
-body.hide:not(.learn) .c:not(.open) .dt{color:transparent;text-shadow:0 0 10px color-mix(in srgb,var(--ink) 40%,transparent);user-select:none}
+body.hide .c:not(.open) .dt{color:transparent;text-shadow:0 0 10px color-mix(in srgb,var(--ink) 40%,transparent);user-select:none}
 code{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.88em;background:color-mix(in srgb,var(--ice) 80%,transparent);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
 .big .bd{font-size:15.5px;line-height:1.7;margin:0;border-top:1px dashed var(--line);padding-top:10px}
 .empty{max-width:1240px;margin:40px auto;color:var(--mute)}
