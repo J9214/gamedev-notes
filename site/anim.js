@@ -735,6 +735,297 @@
   };
 
   // =============================================================================
+  // 13. 게임 루프: 프레임마다 더하기 vs 속도 × dt
+  // =============================================================================
+  DEFS.gameloop = {
+    h: 296, dur: 2, rate: 0.5,
+    modes: [['frame', '프레임마다 +5'], ['dt', '속도 × dt'], ['clamp', 'dt 상한 50ms']],
+    params: [{ id: 'hitch', label: '1초 지점에서 끊김', list: [0, 100, 300, 500], val: 0, unit: 'ms' }],
+    draw(g, s, t) {
+      const c = g.col, H = s.p.hitch / 1000, SPEED = 300, LEN = 720, T0 = 1;
+      const X = u => PAD + clamp(u / LEN, 0, 1) * (g.W - PAD * 2);
+      // u 시각까지 끝난 프레임 수(n)와 마지막 프레임이 시작된 시각(tf). 1초 지점의 한 프레임만 H초가 걸린다
+      const frames = (fps, u) => {
+        u = Math.max(0, u);
+        if (u < T0 || H === 0) { const n = Math.floor(u * fps + 1e-9); return { n, tf: n / fps, stall: false }; }
+        const n0 = Math.round(T0 * fps);
+        if (u < T0 + H) return { n: n0, tf: T0, stall: true };
+        const m = Math.floor((u - T0 - H) * fps + 1e-9);
+        return { n: n0 + 1 + m, tf: T0 + H + m / fps, stall: false };
+      };
+      const lost = u => s.mode === 'clamp' && u >= T0 + H ? Math.max(0, H - 0.05) : 0;
+      const where = (fps, u) => { const f = frames(fps, u); return s.mode === 'frame' ? 5 * f.n : SPEED * (f.tf - lost(u)); };
+
+      g.dot(PAD + 7, 16, 6, null, c.mute, 1.5, [3, 3]);
+      g.text('초당 300으로 실제 시간만큼 간 위치', PAD + 19, 16, { s: 12, c: c.mute });
+      const gx = X(SPEED * 2);
+      g.text('2초 뒤 정답 600 ▾', gx + 5, 40, { a: 'right', s: 11, c: c.teal });
+
+      [30, 60, 144].forEach((fps, i) => {
+        const y = 92 + i * 76, f = frames(fps, t), pos = where(fps, t);
+        lane(g, y, fps + 'fps PC', '위치 ' + Math.round(pos));
+        g.line(gx, y - 13, gx, y + 13, { c: c.teal, w: 1.5, d: [4, 4] });
+        for (let j = 1; j <= 8; j++) { const u = f.tf - j / fps; if (u >= 0) g.alpha(0.5 - j * 0.05, () => g.dot(X(where(fps, u)), y, 2.5, c.mute)); }
+        g.dot(X(SPEED * t), y, 10, null, c.mute, 1.5, [3, 3]);
+        g.dot(X(pos), y, 8, s.mode === 'frame' ? c.pink : c.teal);
+        let note, warn = false;
+        if (f.stall) { note = '끊김: 이 프레임이 ' + s.p.hitch + 'ms 동안 안 끝남'; warn = true; }
+        else if (s.mode === 'frame') { note = pos >= LEN ? '벌써 끝까지 가 버림' : '1초에 ' + fps + '프레임 × 5 = 초당 ' + fps * 5; warn = pos >= LEN; }
+        else if (H > 0 && t >= T0 + H && s.mode === 'dt') { note = '끊긴 뒤 dt = ' + s.p.hitch + 'ms → 한 번에 ' + Math.round(H * SPEED) + ' 이동'; warn = true; }
+        else if (H > 0.05 && t >= T0 + H) note = s.p.hitch + 'ms 중 50ms만 반영 → ' + Math.round((H - 0.05) * SPEED) + ' 뒤처지지만 순간이동은 없음';
+        else note = 'dt = ' + (1000 / fps).toFixed(1) + 'ms → 한 프레임에 ' + (SPEED / fps).toFixed(1) + '씩';
+        g.text(note, PAD, y + 22, { s: 12, c: warn ? c.pink : c.mute });
+      });
+    },
+  };
+
+  // =============================================================================
+  // 14. 고정 타임스텝: 누적기와 보간
+  // =============================================================================
+  DEFS.fixedstep = {
+    h: 330, dur: 1.2, rate: 0.22,
+    params: [{ id: 'fps', label: '화면 프레임레이트', list: [15, 24, 30, 60, 144], val: 3, unit: 'fps' },
+             { id: 'hz', label: '시뮬레이션', list: [10, 20, 30, 60], val: 1, unit: 'Hz' }],
+    presets: [['144fps 화면 · 60Hz 물리', { fps: 144, hz: 60 }], ['15fps로 끊기는 PC · 60Hz 물리', { fps: 15, hz: 60 }]],
+    draw(g, s, t) {
+      const c = g.col, fps = s.p.fps, h = 1 / s.p.hz, DUR = 1.2;
+      const f = Math.floor(t * fps + 1e-9), tf = f / fps;                 // 화면에 떠 있는 프레임이 시작된 시각
+      const K = Math.floor(tf / h + 1e-9), acc = Math.max(0, tf - K * h), a = clamp(acc / h, 0, 1);
+      const Kp = f > 0 ? Math.floor((f - 1) / fps / h + 1e-9) : 0, steps = f > 0 ? K - Kp : 0;
+      const pos = u => { u = clamp(u, 0, DUR); return 0.06 + 0.88 * (u < 0.6 ? u / 0.6 : (DUR - u) / 0.6); };
+      const W = g.W - PAD * 2;
+
+      // 누적기 게이지: 막대 전체가 스텝 하나의 길이
+      g.text('누적기에 남은 시간', PAD, 16, { w: 700, s: 13 });
+      g.text((acc * 1000).toFixed(1) + 'ms / 스텝 ' + (h * 1000).toFixed(1) + 'ms', g.W - PAD, 16, { a: 'right', s: 12, c: c.mute });
+      g.rr(PAD, 28, W, 16, 8, c.soft, c.line, 1.5);
+      if (a > 0.001) g.rr(PAD + 1, 29, Math.max(14, (W - 2) * a), 14, 7, c.teal);
+      g.text('alpha = ' + a.toFixed(2), PAD, 58, { s: 12, c: c.teal, w: 700 });
+      g.text('이번 프레임에 시뮬레이션 ' + steps + '번', g.W - PAD, 58, { a: 'right', s: 12, c: steps > 1 ? c.pink : steps === 0 ? c.mute : c.ink, w: 700 });
+
+      // 시간축: 위 눈금은 화면 프레임, 아래 눈금은 시뮬레이션 스텝
+      const ya = 104, TX = u => PAD + u / DUR * W;
+      g.text('화면 프레임 (위)', PAD, ya - 22, { s: 11, c: c.mute });
+      g.text('시뮬레이션 스텝 (아래)', g.W - PAD, ya - 22, { a: 'right', s: 11, c: c.teal });
+      g.line(PAD, ya, g.W - PAD, ya, { c: c.line, w: 2 });
+      for (let j = 0; j <= f; j++) g.line(TX(j / fps), ya - 9, TX(j / fps), ya - 1, { c: c.ink, w: fps > 60 ? 1 : 1.5 });
+      for (let j = 0; j <= K; j++) g.line(TX(j * h), ya + 1, TX(j * h), ya + 10, { c: c.teal, w: 2 });
+      g.line(TX(t), ya - 14, TX(t), ya + 14, { c: c.pink, w: 1.5 });
+
+      const raw = pos(K * h), mix = K > 0 ? lerp(pos((K - 1) * h), pos(K * h), a) : pos(0), now = pos(t);
+      const rows = [
+        ['마지막 시뮬레이션 결과를 그대로 그리기', raw, c.ink, fps > s.p.hz ? '스텝이 돌 때만 움직여서 뚝뚝 끊김' : '프레임마다 스텝 수가 달라 움직임이 고르지 않음'],
+        ['이전 결과와 현재 결과를 alpha로 섞어 그리기', mix, c.teal, '부드럽지만 한 스텝(' + (h * 1000).toFixed(0) + 'ms)만큼 늦게 보임'],
+      ];
+      rows.forEach((r, i) => {
+        const y = 182 + i * 76;
+        lane(g, y, r[0], '');
+        g.dot(tx(g, now), y, 10, null, c.mute, 1.5, [3, 3]);
+        g.dot(tx(g, r[1]), y, 8, r[2]);
+        g.text(r[3], PAD, y + 22, { s: 12, c: c.mute });
+      });
+      g.dot(PAD + 7, 314, 6, null, c.mute, 1.5, [3, 3]); g.text('시간이 연속으로 흘렀다면 있을 위치', PAD + 19, 314, { s: 12, c: c.mute });
+    },
+  };
+
+  // =============================================================================
+  // 15. 오브젝트 풀과 세대 번호
+  // =============================================================================
+  const POOL_N = 4, POOL_SP = [[0, 7], [2, 3], [4, 9], [6, 3], [8, 5], [10, 3], [12, 7], [14, 3], [16, 5], [18, 3], [20, 3], [22, 2]];
+  DEFS.pool = {
+    h: (w, s) => s.mode === 'gen' ? (w < 560 ? 384 : 330) : (w < 560 ? 290 : 264), dur: 6, rate: 1, fps: 4,
+    modes: [['pool', '풀에서 꺼내 쓰기'], ['gen', '세대 번호로 확인하기']],
+    init() {
+      const free = []; for (let i = POOL_N - 1; i >= 0; i--) free.push(i);
+      const gen = new Array(POOL_N).fill(0), ev = [];
+      const bs = POOL_SP.map((b, i) => ({ id: i + 1, t0: b[0], t1: b[0] + b[1], slot: -1, gen: 0 }));
+      for (let k = 0; k <= 24; k++) {
+        bs.forEach(b => { if (b.t1 === k && b.slot >= 0) { gen[b.slot]++; free.push(b.slot); } });   // 반환하면서 세대 +1
+        bs.forEach(b => { if (b.t0 === k) { b.slot = free.pop(); b.gen = gen[b.slot]; } });           // 가장 최근에 반환된 슬롯부터 재사용
+        ev.push({ free: free.slice(), gen: gen.slice() });
+      }
+      return { bs, ev };
+    },
+    draw(g, s, t) {
+      const c = g.col, d = s.data, tk = t * 4, k = Math.min(24, Math.floor(tk + 1e-9)), st = d.ev[k];
+      const cols = [c.pink, c.teal, c.amber, c.violet], W = g.W - PAD * 2, narrow = g.W < 560;
+      const made = d.bs.filter(b => b.t0 <= k).length, gone = d.bs.filter(b => b.t1 <= k).length;
+      const alive = d.bs.filter(b => b.t0 <= k && k < b.t1);
+
+      g.text('지금까지 쓴 객체 ' + made + '개', PAD, 16, { w: 700, s: 13 });
+      const a1 = '풀 없이: new ' + made + '번 · delete ' + gone + '번', a2 = '풀: 처음에 ' + POOL_N + '번 만들고 계속 재사용';
+      let y = 36;
+      if (narrow) { g.text(a1, PAD, y, { s: 12, c: c.pink }); y += 18; g.text(a2, PAD, y, { s: 12, c: c.teal }); }
+      else { g.text(a1, PAD, y, { s: 12, c: c.pink }); g.text(a2, g.W - PAD, y, { a: 'right', s: 12, c: c.teal }); }
+
+      // 날아가는 객체
+      const yl = y + 58;
+      lane(g, yl, '날아가는 객체', '');
+      alive.forEach(b => {
+        const x = PAD + clamp((tk - b.t0) / 10, 0, 1) * W;
+        g.dot(x, yl, 8, cols[b.slot]); g.text('#' + b.id, clamp(x, PAD + 10, g.W - PAD - 10), yl + 20, { a: 'center', s: 11, w: 700, c: cols[b.slot] });
+      });
+
+      // 슬롯
+      const ys = yl + 38, gap = 8, sw = (W - gap * (POOL_N - 1)) / POOL_N, sh = 62;
+      for (let i = 0; i < POOL_N; i++) {
+        const x = PAD + i * (sw + gap), b = alive.find(q => q.slot === i);
+        g.rr(x, ys, sw, sh, 8, b ? cols[i] : c.card, b ? null : c.line, 1.5);
+        g.text('슬롯 ' + i, x + 8, ys + 12, { s: 11, c: b ? '#fff' : c.mute });
+        g.text(b ? '#' + b.id : '비어 있음', x + sw / 2, ys + 34, { a: 'center', s: b ? 16 : 12, w: 700, c: b ? '#fff' : c.mute });
+        if (s.mode === 'gen') g.text('세대 ' + st.gen[i], x + sw / 2, ys + 52, { a: 'center', s: 11, w: 700, c: b ? '#fff' : c.ink });
+      }
+      const yf = ys + sh + 20;
+      g.text('빈 슬롯 목록(스택)', PAD, yf, { s: 12, c: c.mute });
+      g.text(st.free.length ? '[ ' + st.free.join(', ') + ' ]  ← 다음엔 맨 뒤를 꺼냄' : '[ ]  ← 빈 슬롯 없음', PAD + g.width('빈 슬롯 목록(스택)', { s: 12 }) + 10, yf, { s: 12, w: 700 });
+
+      if (s.mode !== 'gen') return;
+      // 0.75초에 #2(슬롯 1, 세대 0)를 가리키는 참조를 저장해 둔다
+      const yh = yf + 26, tgt = d.bs[1], held = k >= 3, occ = alive.find(q => q.slot === tgt.slot);
+      g.line(PAD, yh - 12, g.W - PAD, yh - 12, { c: c.line, w: 1 });
+      if (!held) { g.text('0.75초에 #2를 가리키는 참조를 두 가지 방식으로 저장해요', PAD, yh + 4, { s: 12, c: c.mute }); return; }
+      const rowsG = [
+        ['슬롯 번호만 저장 (슬롯 1)', occ && occ.id === tgt.id ? ['→ #2, 맞는 대상', c.teal] : occ ? ['→ #' + occ.id + ', 엉뚱한 객체를 건드림', c.pink] : ['→ 빈 슬롯, 사라진 객체를 건드림', c.pink]],
+        ['핸들로 저장 (슬롯 1, 세대 0)', st.gen[tgt.slot] === tgt.gen ? ['→ #2, 세대 0 = 0이라 유효', c.teal] : ['→ 슬롯의 세대가 ' + st.gen[tgt.slot] + ', 불일치라 무시', c.teal]],
+      ];
+      rowsG.forEach((r, i) => {
+        const yy = yh + 6 + i * (narrow ? 38 : 24);
+        g.text(r[0], PAD, yy, { s: 12, w: 700 });
+        if (narrow) g.text(r[1][0], PAD, yy + 17, { s: 12, c: r[1][1], w: 700 });
+        else g.text(r[1][0], g.W - PAD, yy, { a: 'right', s: 12, c: r[1][1], w: 700 });
+      });
+    },
+  };
+
+  // =============================================================================
+  // 16. 메모리 배치: AoS vs SoA
+  // =============================================================================
+  DEFS.layout = {
+    h: w => w < 560 ? 392 : 372, dur: 4, rate: 1, fps: 4,
+    params: [{ id: 'size', label: '객체 하나의 크기', list: [16, 32, 64], val: 2, unit: '바이트' }],
+    draw(g, s, t) {
+      const c = g.col, N = 16, sz = s.p.size;
+      const k = Math.min(N, Math.floor(t * 4 + 1e-9));                 // 처리한 객체 수
+      const gapX = 14, cw = (g.W - PAD * 2 - gapX) / 2, cell = cw / 8, rh = 13;
+      const y0 = legend(g, [[c.teal, '위치'], [c.violet, '속도'], [c.dark ? '#3a4a52' : '#d5dde2', '이 루프에서 안 쓰는 데이터(체력 · 이름 · AI…)']], 16, true) + 26;
+      const aLines = k ? Math.ceil(k * sz / 64) : 0, sLines = k ? Math.ceil(k / 8) * 2 : 0;
+      const other = c.dark ? '#3a4a52' : '#d5dde2';
+
+      // 한 줄(캐시 라인 64바이트 = 8바이트 칸 8개)을 그린다. cells: [{col, on, cur}]
+      const row = (x, y, cells, loaded) => {
+        cells.forEach((q, j) => {
+          g.alpha(q.on ? 1 : loaded ? 0.75 : 0.3, () => g.rr(x + j * cell + 0.5, y + 0.5, cell - 1, rh - 2, 2, q.col));
+          if (q.cur) g.rr(x + j * cell + 0.5, y + 0.5, cell - 1, rh - 2, 2, null, c.pink, 2);
+        });
+        if (loaded) g.rr(x - 2, y - 1.5, cw + 4, rh + 1, 3, null, c.ink, 1.2);
+      };
+
+      // AoS
+      const xa = PAD;
+      g.text('AoS · 객체별로 묶음', xa, y0, { w: 700, s: 13 });
+      g.text('불러온 캐시 라인 ' + aLines, xa, y0 + 18, { s: 12, c: c.pink, w: 700 });
+      const rowsA = N * sz / 64;
+      for (let r = 0; r < rowsA; r++) {
+        const cells = [];
+        for (let j = 0; j < 8; j++) {
+          const off = r * 64 + j * 8, o = Math.floor(off / sz), fld = (off % sz) / 8;
+          cells.push({ col: fld === 0 ? c.teal : fld === 1 ? c.violet : other, on: fld < 2 && o < k, cur: fld < 2 && o === k - 1 });
+        }
+        row(xa, y0 + 34 + r * rh, cells, r < aLines);
+      }
+      // SoA
+      const xs = PAD + cw + gapX;
+      g.text('SoA · 필드별로 모음', xs, y0, { w: 700, s: 13 });
+      g.text('불러온 캐시 라인 ' + sLines, xs, y0 + 18, { s: 12, c: c.teal, w: 700 });
+      [['위치 배열', c.teal], ['속도 배열', c.violet]].forEach((arr, ai) => {
+        const yb = y0 + 34 + ai * (rh * 2 + 30);
+        g.text(arr[0], xs, yb + 6, { s: 11, c: c.mute });
+        for (let r = 0; r < 2; r++) {
+          const cells = [];
+          for (let j = 0; j < 8; j++) { const o = r * 8 + j; cells.push({ col: arr[1], on: o < k, cur: o === k - 1 }); }
+          row(xs, yb + 16 + r * rh, cells, k > r * 8);
+        }
+      });
+      const yn = y0 + 34 + rh * 4 + 76;
+      const pa = aLines ? Math.round(k * 16 / (aLines * 64) * 100) : 0, ps = sLines ? Math.round(k * 16 / (sLines * 64) * 100) : 0;
+      g.text('불러온 바이트 중', xs, yn, { s: 12, c: c.mute });
+      g.text('실제로 쓴 비율', xs, yn + 16, { s: 12, c: c.mute });
+      g.text('AoS ' + pa + '%', xs, yn + 40, { s: 15, w: 700, c: c.pink });
+      g.text('SoA ' + ps + '%', xs, yn + 62, { s: 15, w: 700, c: c.teal });
+      g.text('한 줄 = 64바이트', xs, yn + 90, { s: 11, c: c.mute });
+      g.text('객체 ' + k + ' / ' + N + '개 처리', xs, yn + 106, { s: 11, c: c.mute });
+    },
+  };
+
+  // =============================================================================
+  // 17. 유한 상태 머신
+  // =============================================================================
+  const FSM_EV = [[1.0, '이동 키', 'idle', 'move'], [2.2, '공격 키', 'move', 'atk'], [3.0, '공격 끝', 'atk', 'idle'], [3.8, '맞음', 'idle', 'hit'],
+                  [4.4, '경직 끝', 'hit', 'idle'], [5.0, '공격 키', 'idle', 'atk'], [5.4, '맞음', 'atk', 'hit'], [6.0, '체력 0', 'hit', 'dead'], [7.0, '공격 키', 'dead', null]];
+  const FSM_NAME = { idle: '대기', move: '이동', atk: '공격', hit: '피격', dead: '사망' };
+  const FSM_EDGE = [['idle', 'move'], ['move', 'idle'], ['idle', 'atk'], ['atk', 'idle'], ['move', 'atk'], ['idle', 'hit'], ['hit', 'idle'], ['move', 'hit'], ['atk', 'hit'], ['hit', 'dead']];
+  DEFS.fsm = {
+    h: 366, dur: 8, rate: 1,
+    draw(g, s, t) {
+      const c = g.col, ctx = g.c, W = g.W - PAD * 2;
+      const NP = { idle: [0.16, 64], atk: [0.5, 64], dead: [0.84, 64], move: [0.16, 172], hit: [0.5, 172] };
+      const P = k => [PAD + NP[k][0] * W, NP[k][1]], hw = g.W < 420 ? 30 : 38, hh = 17, ah = g.W < 420 ? 7 : 9;
+      const past = FSM_EV.filter(e => e[0] <= t), last = past[past.length - 1];
+      const moved = past.filter(e => e[3]), cur = moved.length ? moved[moved.length - 1][3] : 'idle';
+      const since = moved.length ? moved[moved.length - 1][0] : 0;
+      const flash = last && t - last[0] < 0.7 ? last : null;
+      const scol = { idle: c.mute, move: c.teal, atk: c.amber, hit: c.pink, dead: c.ink };
+
+      // 화살표: 노드 테두리에서 테두리까지, 양방향이면 살짝 비켜 그린다
+      FSM_EDGE.forEach(e => {
+        const A = P(e[0]), B = P(e[1]); let dx = B[0] - A[0], dy = B[1] - A[1]; const L = Math.hypot(dx, dy); dx /= L; dy /= L;
+        const both = FSM_EDGE.some(q => q[0] === e[1] && q[1] === e[0]), ox = both ? -dy * 6 : 0, oy = both ? dx * 6 : 0;
+        const cut = Math.min(hw / Math.abs(dx || 1e-9), hh / Math.abs(dy || 1e-9)) + 3;
+        const x1 = A[0] + dx * cut + ox, y1 = A[1] + dy * cut + oy, x2 = B[0] - dx * cut + ox, y2 = B[1] - dy * cut + oy;
+        const on = flash && flash[2] === e[0] && flash[3] === e[1], col = on ? c.pink : c.line;
+        g.line(x1, y1, x2, y2, { c: col, w: on ? 3 : 1.5 });
+        ctx.save(); ctx.fillStyle = on ? c.pink : c.mute; ctx.beginPath();
+        ctx.moveTo(x2, y2); ctx.lineTo(x2 - dx * ah - dy * ah / 2, y2 - dy * ah + dx * ah / 2); ctx.lineTo(x2 - dx * ah + dy * ah / 2, y2 - dy * ah - dx * ah / 2); ctx.closePath(); ctx.fill(); ctx.restore();
+      });
+      Object.keys(NP).forEach(k => {
+        const p = P(k), on = k === cur, deny = flash && !flash[3] && k === cur;
+        g.rr(p[0] - hw, p[1] - hh, hw * 2, hh * 2, 9, on ? c.pink : c.card, deny ? c.ink : on ? c.pink : c.line, deny ? 3 : 1.5);
+        g.text(FSM_NAME[k], p[0], p[1] + 0.5, { a: 'center', s: 13, w: 700, c: on ? '#fff' : c.ink });
+      });
+      const pd = P('dead');
+      g.text('나가는 화살표 없음', Math.min(pd[0], g.W - PAD - g.width('나가는 화살표 없음', { s: 11 }) / 2), pd[1] - 30, { a: 'center', s: 11, c: c.mute });
+
+      // 지금 상태
+      const ys = 214;
+      g.text('지금 상태', PAD, ys, { s: 12, c: c.mute });
+      g.badge(FSM_NAME[cur], PAD + g.width('지금 상태', { s: 12 }) + 8, ys, { bg: c.pink, fg: '#fff' });
+      g.text((t - since).toFixed(1) + '초째', g.W - PAD, ys, { a: 'right', s: 12, c: c.mute });
+
+      // 시간 띠
+      const yb = 238, TX = u => PAD + u / 8 * W;
+      let prevT = 0, prevS = 'idle';
+      moved.concat([[t, '', '', null]]).forEach(e => {
+        g.alpha(prevS === 'idle' ? 0.35 : 1, () => g.rr(TX(prevT), yb, Math.max(0, TX(e[0]) - TX(prevT)), 14, 0, scol[prevS]));
+        prevT = e[0]; if (e[3]) prevS = e[3];
+      });
+      g.rr(PAD, yb, W, 14, 3, null, c.line, 1.5);
+      FSM_EV.forEach(e => g.line(TX(e[0]), yb - 5, TX(e[0]), yb, { c: e[0] <= t ? c.ink : c.line, w: 1.5 }));
+      g.line(TX(t), yb - 7, TX(t), yb + 20, { c: c.ink, w: 1.5, d: [3, 3] });
+
+      // 최근 이벤트 기록
+      const yl = 274;
+      g.text('이벤트 기록', PAD, yl, { s: 12, c: c.mute });
+      if (!past.length) g.text('아직 아무 일도 없어요. 대기 상태에서 시작해요', PAD, yl + 22, { s: 12, c: c.mute });
+      past.slice(-3).forEach((e, i, arr) => {
+        const newest = i === arr.length - 1, yy = yl + 22 + i * 22;
+        const msg = e[3] ? 'Exit(' + FSM_NAME[e[2]] + ') → Enter(' + FSM_NAME[e[3]] + ')' : '전환 규칙이 없어 무시';
+        g.text(e[0].toFixed(1) + '초  ' + e[1], PAD, yy, { s: 12, w: newest ? 700 : 500, c: newest ? c.ink : c.mute });
+        g.text(msg, g.W - PAD, yy, { a: 'right', s: 12, w: newest ? 700 : 500, c: !e[3] ? c.pink : newest ? c.ink : c.mute });
+      });
+    },
+  };
+
+  // =============================================================================
   // 엔진: 캔버스 크기 맞추기, 재생 루프, 컨트롤
   // =============================================================================
   function mount(fig) {
@@ -802,7 +1093,7 @@
       }
       (def.presets || []).forEach(pr => {
         const b = el('button', 'an-preset', pr[0]);
-        b.addEventListener('click', () => { Object.keys(pr[1]).forEach(id => { s.p[id] = pr[1][id]; if (sliders[id]) { sliders[id].inp.value = pr[1][id]; sliders[id].show(); } }); prep(); draw(true); });
+        b.addEventListener('click', () => { Object.keys(pr[1]).forEach(id => { s.p[id] = pr[1][id]; if (sliders[id]) { const q = sliders[id].q; sliders[id].inp.value = q.list ? q.list.indexOf(pr[1][id]) : pr[1][id]; sliders[id].show(); } }); prep(); draw(true); });
         row2.append(b);
       });
       bar.append(row);

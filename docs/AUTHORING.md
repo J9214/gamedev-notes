@@ -107,6 +107,11 @@ int main() { std::cout << 1 + 2 << '\n'; }
 | `grid` | 격자 탐색 | 모드 `bfs` · `dij` · `astar` |
 | `sort` | 정렬 | 모드 `quick` · `merge` · `bubble` |
 | `sched` | FCFS · SJF · 라운드 로빈 | `q` 시간 조각 |
+| `gameloop` | 30 · 60 · 144fps에서 같은 이동 코드 | 모드 `frame` · `dt` · `clamp`, `hitch` 끊김 길이 |
+| `fixedstep` | 누적기와 보간 렌더링 | `fps` 화면 프레임레이트, `hz` 시뮬레이션 주기 |
+| `pool` | 오브젝트 풀과 세대 번호 | 모드 `pool` · `gen` |
+| `layout` | AoS와 SoA가 불러오는 캐시 라인 | `size` 객체 크기 |
+| `fsm` | 이벤트에 따른 상태 전환과 Enter/Exit 기록 | |
 
 새 애니메이션은 `anim.js`에 `DEFS.이름 = { h, dur, params, modes, init(s), draw(g, s, t) }`를 추가합니다. `draw`는 시각 `t`만으로 그림 전체를 그려야 합니다(이전 프레임 상태에 기대지 않기). 그래야 슬라이더로 아무 시점이나 볼 수 있습니다.
 
