@@ -69,7 +69,21 @@ function diagram(src){try{const d=JSON.parse(src);return(R[d.t]||(()=>''))(d)}ca
 function code(src){const body=esc(src).split('\n').map(line=>{const i=line.indexOf('//');return i<0?line:line.slice(0,i)+'<span class="cm">'+line.slice(i)+'</span>'}).join('\n');
 return'<div class="code"><button class="copy" type="button">복사</button><pre><code>'+body+'</code></pre></div>'}
 
-function quiz(src){try{const q=JSON.parse(src);return'<details class="quiz"><summary><b>확인 문제</b> '+inl(q.q)+'</summary><div class="qa">'+inl(q.a)+'</div></details>'}catch(e){return''}}
+// 긴 글을 문단으로 나눈다: 한국어 문장 끝(가-힣 + . ! ?)에서 자르고, 두 문장 또는 120자쯤마다 문단을 바꾼다.
+// `코드`, **굵게**, [[링크]]가 문장 경계에 걸리면 자르지 않는다.
+function splitParas(s,lim){
+  lim=lim||120;if(!s||s.length<lim+10)return[s];
+  const re=/(?:[가-힣)\]][.!?]|[A-Za-z0-9][.!?](?=\s+[가-힣]))["'”’)]?(?=\s)/g;const sents=[];let last=0,buf='',m;
+  const ok=t=>((t.match(/`/g)||[]).length%2===0)&&((t.match(/\*\*/g)||[]).length%2===0)&&((t.match(/\[\[/g)||[]).length===(t.match(/\]\]/g)||[]).length);
+  while((m=re.exec(s))){const end=m.index+m[0].length;buf+=s.slice(last,end);last=end;if(ok(buf)){sents.push(buf.trim());buf=''}}
+  buf+=s.slice(last);if(buf.trim())sents.push(buf.trim());
+  const out=[];let cur=[];
+  for(const t of sents){cur.push(t);const len=cur.join(' ').length;if(cur.length>=2||len>=lim){out.push(cur.join(' '));cur=[]}}
+  if(cur.length){const t=cur.join(' ');if(out.length&&t.length<Math.min(45,lim/2))out[out.length-1]+=' '+t;else out.push(t)}
+  return out.length?out:[s];
+}
+window.splitParas=splitParas;
+function quiz(src){try{const q=JSON.parse(src);return'<details class="quiz"><summary><b>확인 문제</b> '+inl(q.q)+'</summary><div class="qa">'+splitParas(q.a).map(inl).join('<span class="pb"></span>')+'</div></details>'}catch(e){return''}}
 let TERM=()=>false;
 function meta(src){let m;try{m=JSON.parse(src)}catch(e){return''}const st=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 let h='<section class="lmeta"><div class="mrow"><span>난이도 <b class="stars">'+st(Math.max(1,Math.min(3,m.lv||1)))+'</b></span>'+(m.min?'<span>약 '+m.min+'분</span>':'')+'</div>';
@@ -82,12 +96,12 @@ if(L.startsWith('```')){const kind=L.slice(3).trim();const buf=[];i++;while(i<li
 if(L.startsWith('?> ')){const title=L.slice(3);const buf=[];i++;while(i<lines.length&&lines[i].trim()!=='?>')buf.push(lines[i++]);i++;h+='<details class="basic"><summary><span>잠깐,</span> '+inl(title)+'</summary><div class="bb">'+block(buf)+'</div></details>';continue}
 if(L.startsWith('*> ')){h+='<p class="key">'+inl(L.slice(3))+'</p>';i++;continue}
 const im=/^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(L);if(im){h+='<figure class="dg img"><img src="'+esc(im[2])+'" alt="'+esc(im[1])+'" loading="lazy"><figcaption>'+inl(im[1])+'</figcaption></figure>';i++;continue}
-if(L.startsWith('> ')||L.startsWith('!> ')){const warn=L.startsWith('!');const buf=[];while(i<lines.length&&(warn?lines[i].startsWith('!> '):lines[i].startsWith('> ')))buf.push(lines[i++].replace(/^!?> /,''));h+='<aside class="call'+(warn?' warn':'')+'">'+buf.map(x=>'<p>'+inl(x)+'</p>').join('')+'</aside>';continue}
+if(L.startsWith('> ')||L.startsWith('!> ')){const warn=L.startsWith('!');const buf=[];while(i<lines.length&&(warn?lines[i].startsWith('!> '):lines[i].startsWith('> ')))buf.push(lines[i++].replace(/^!?> /,''));h+='<aside class="call'+(warn?' warn':'')+'">'+buf.flatMap(x=>splitParas(x)).map(x=>'<p>'+inl(x)+'</p>').join('')+'</aside>';continue}
 if(L.startsWith('## ')){h+='<h3>'+inl(L.slice(3))+'</h3>';i++;continue}
 if(/^\d+\. /.test(L)){h+='<ol>';while(i<lines.length&&/^\d+\. /.test(lines[i]))h+='<li>'+inl(lines[i++].replace(/^\d+\. /,''))+'</li>';h+='</ol>';continue}
 if(L.startsWith('- ')){h+='<ul>';while(i<lines.length&&lines[i].startsWith('- '))h+='<li>'+inl(lines[i++].slice(2))+'</li>';h+='</ul>';continue}
 if(!L.trim()){i++;continue}
-const buf=[];while(i<lines.length&&lines[i].trim()&&!/^(```|## |- |\d+\. |> |!> |\?> |\*> |!\[)/.test(lines[i]))buf.push(lines[i++]);h+='<p>'+inl(buf.join(' '))+'</p>'}
+const buf=[];while(i<lines.length&&lines[i].trim()&&!/^(```|## |- |\d+\. |> |!> |\?> |\*> |!\[)/.test(lines[i]))buf.push(lines[i++]);h+=splitParas(buf.join(' ')).map(x=>'<p>'+inl(x)+'</p>').join('')}
 return h}
 window.renderLecture=function(md,has,term,name){HAS=has||(()=>false);TERM=term||(()=>false);NAME=name||(()=>'');return block(md.split('\n'))};
 }

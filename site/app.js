@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const rich=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+const richP=s=>(window.splitParas?window.splitParas(s,80):[s]).map(rich).join('<span class="pb"></span>');
 const KEY='devgloss-known-v1',MKEY='devgloss-mode-v1',LKEY='devgloss-learned-v1',TKEY='devgloss-tab-v1';
 const load=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};
 const store=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))}catch(e){}};
@@ -14,7 +15,7 @@ let NM={},S=[],ALL=[],cat='all',cur=null,LEC={},lecList=[],lecIdx=-1,lecReturn=n
 
 const inMain=t=>!t.l||!!learned[kid(t)];
 const inLearn=t=>t.l&&!learned[kid(t)];
-function hl(s,q,fmt){const e=fmt?rich(s):esc(s);if(!q)return e;const eq=esc(q);const i=e.toLowerCase().indexOf(eq.toLowerCase());if(i<0||e.lastIndexOf('<',i)>e.lastIndexOf('>',i))return e;return e.slice(0,i)+'<mark>'+e.slice(i,i+eq.length)+'</mark>'+e.slice(i+eq.length)}
+function hl(s,q,fmt){const e=fmt?richP(s):esc(s);if(!q)return e;const eq=esc(q);const i=e.toLowerCase().indexOf(eq.toLowerCase());if(i<0||e.lastIndexOf('<',i)>e.lastIndexOf('>',i))return e;return e.slice(0,i)+'<mark>'+e.slice(i,i+eq.length)+'</mark>'+e.slice(i+eq.length)}
 function mainPool(){return ALL.filter(t=>inMain(t)&&(cat==='all'||t.c===cat)&&(!$('mWarn').checked||t.f==='w')&&(!$('mKnown').checked||!known[kid(t)]))}
 function pool(){const q=$('q').value.trim().toLowerCase();let base=tab==='learn'?ALL.filter(t=>inLearn(t)&&(cat==='all'||t.c===cat)):mainPool();if($('mLec').checked)base=base.filter(t=>LEC[kid(t)]);return q?base.filter(t=>(t.kn+' '+t.d+' '+t.x+' '+t.dt).toLowerCase().includes(q)):base}
 function stats(){const m=ALL.filter(inMain);const k=m.filter(t=>known[kid(t)]).length;const w=m.filter(t=>t.f==='w').length;const l=ALL.filter(inLearn).length;
@@ -37,7 +38,7 @@ $('list').innerHTML=top+S.map(c=>{const r=P.filter(t=>t.c===c.id);if(!r.length)r
 function setMode(m){mode=m;document.body.classList.toggle('det',m==='d');$('vR').setAttribute('aria-pressed',m==='r');$('vD').setAttribute('aria-pressed',m==='d');store(MKEY,m);if(cur&&!$('bdef').classList.contains('hid'))$('bdet').hidden=m!=='d'}
 function tabUI(){document.body.classList.toggle('learn',tab==='learn');document.body.classList.toggle('rv',tab==='review');document.body.classList.toggle('ivtab',tab==='iv');[['tMain','main'],['tLearn','learn'],['tReview','review'],['tIv','iv']].forEach(([i,v])=>$(i).setAttribute('aria-selected',tab===v))}
 function setTab(t){tab=t;tabUI();store(TKEY,t);cat='all';if(t==='review')rvBuild();if(t==='iv'){ivIdx=0;ivReset()}chips();render();if(t==='review'&&$('rvc'))$('rvc').focus({preventScroll:true})}
-function deal(){const P=mainPool();const src=P.length?P:ALL.filter(inMain);cur=src[Math.floor(Math.random()*src.length)];$('bcat').textContent=cur.cn+(cur.f==='w'?'  ·  헷갈렸던 것':'');$('bterm').textContent=cur.kn;$('bdef').textContent=cur.d;$('bdef').classList.add('hid');$('bdet').innerHTML=rich(cur.dt);$('bdet').hidden=true;$('bnote').textContent=cur.x?'⚠ '+cur.x:'';$('bnote').hidden=true;$('bflip').textContent='뜻 보기';$('bknow').textContent=known[kid(cur)]?'외움 취소':'외웠어요';$('blec').hidden=!LEC[kid(cur)]}
+function deal(){const P=mainPool();const src=P.length?P:ALL.filter(inMain);cur=src[Math.floor(Math.random()*src.length)];$('bcat').textContent=cur.cn+(cur.f==='w'?'  ·  헷갈렸던 것':'');$('bterm').textContent=cur.kn;$('bdef').textContent=cur.d;$('bdef').classList.add('hid');$('bdet').innerHTML=richP(cur.dt);$('bdet').hidden=true;$('bnote').textContent=cur.x?'⚠ '+cur.x:'';$('bnote').hidden=true;$('bflip').textContent='뜻 보기';$('bknow').textContent=known[kid(cur)]?'외움 취소':'외웠어요';$('blec').hidden=!LEC[kid(cur)]}
 function flip(){const h=$('bdef').classList.toggle('hid');$('bnote').hidden=h||!cur.x;$('bdet').hidden=h||mode!=='d'||!cur.dt;$('bflip').textContent=h?'뜻 보기':'다시 가리기'}
 function all(){stats();chips();render()}
 function toggleLearned(id,on){if(on)learned[id]=1;else{delete learned[id];delete known[id];store(KEY,known)}store(LKEY,learned);all();if(cur&&kid(cur)===id&&!on)deal()}
@@ -74,7 +75,7 @@ if(!rvCur){h+='<div class="rvdone"><h2>오늘 복습 끝!</h2><p>'+(fresh?'새 �
 const t=byId(rvCur),r=srs[rvCur];
 h+='<article class="rvc" id="rvc" tabindex="-1"><div class="cat">'+esc(t.cn)+' · '+(r?'상자 '+r.b:'새 카드')+(t.f==='w'?' · <span class="warn">헷갈렸던 것</span>':'')+'</div><h2 class="term lat">'+esc(t.kn)+'</h2>';
 if(!rvShow)h+='<p class="hint">뜻을 먼저 소리 내어 설명해 보세요. 한두 문장으로 말할 수 있으면 아는 거예요.</p><div class="row"><button type="button" class="btn pri" id="rvshow">뜻 보기 <kbd>Space</kbd></button></div>';
-else{h+='<p class="def">'+esc(t.d)+'</p>'+(t.dt?'<p class="bd">'+rich(t.dt)+'</p>':'')+(t.x?'<p class="n">⚠ '+esc(t.x)+'</p>':'')+(LEC[rvCur]?'<button type="button" class="lecb" id="rvlec">강의 보기 ▸</button>':'');
+else{h+='<p class="def">'+esc(t.d)+'</p>'+(t.dt?'<p class="bd">'+richP(t.dt)+'</p>':'')+(t.x?'<p class="n">⚠ '+esc(t.x)+'</p>':'')+(LEC[rvCur]?'<button type="button" class="lecb" id="rvlec">강의 보기 ▸</button>':'');
 h+='<div class="grades">'+[['몰랐어요',0],['헷갈려요',1],['알았어요',2]].map(([l,g])=>'<button type="button" class="gr g'+g+'" data-g="'+g+'"><b>'+l+' <kbd>'+(g+1)+'</kbd></b><span>'+nextLabel(g)+'</span></button>').join('')+'</div>'}
 h+='</article></div>';$('list').innerHTML=h}
 function rvClick(e){if(e.target.closest('#rvshow')){rvShow=true;renderReview();return}
@@ -89,9 +90,9 @@ function ivPool(){let P=ivAll().filter(q=>cat==='all'||q.c===cat);if(ivFilt==='b
 function ivReset(){ivSt={open:false,fu:0,fa:{},rel:null};if(ivTimer){clearInterval(ivTimer);ivTimer=null}}
 const RT={good:'잘 답했어요',meh:'애매했어요',bad:'못 답했어요'};
 function relHtml(q){return(q.t||[]).filter(k=>byId(k)).map(k=>{const t=byId(k);return'<button type="button" class="rel" data-k="'+esc(k)+'">'+esc(t.kn)+(LEC[k]?' ▸':'')+'</button>'}).join('')}
-function ansHtml(q,all){let h='<div class="ans"><h4>모범 답안</h4><p>'+rich(q.a)+'</p>';
+function ansHtml(q,all){let h='<div class="ans"><h4>모범 답안</h4><p>'+richP(q.a)+'</p>';
 if(q.p&&q.p.length)h+='<h4>꼭 들어가야 할 포인트</h4><ul>'+q.p.map(x=>'<li>'+rich(x)+'</li>').join('')+'</ul>';
-const F=q.f||[];if(F.length){h+='<h4>꼬리 질문</h4>';const n=all?F.length:ivSt.fu;F.slice(0,n).forEach((f,i)=>{const open=all||ivSt.fa[i];h+='<div class="fu"><p class="fq">'+(i+1)+'. '+rich(f[0])+'</p>'+(open?'<p class="fa">'+rich(f[1])+'</p>':'<button type="button" class="fub" data-i="'+i+'">답 보기</button>')+'</div>'});
+const F=q.f||[];if(F.length){h+='<h4>꼬리 질문</h4>';const n=all?F.length:ivSt.fu;F.slice(0,n).forEach((f,i)=>{const open=all||ivSt.fa[i];h+='<div class="fu"><p class="fq">'+(i+1)+'. '+rich(f[0])+'</p>'+(open?'<p class="fa">'+richP(f[1])+'</p>':'<button type="button" class="fub" data-i="'+i+'">답 보기</button>')+'</div>'});
 if(!all&&ivSt.fu<F.length)h+='<button type="button" class="btn" id="ivfu">'+(ivSt.fu?'다음 꼬리 질문':'꼬리 질문 받기')+' ('+(F.length-ivSt.fu)+'개 남음)</button>'}
 const rel=relHtml(q);if(rel)h+='<h4>관련 개념</h4><div class="rels">'+rel+'</div>'+(ivSt.rel&&!all?'<div class="relbox">'+ivSt.rel+'</div>':'');
 return h+'</div>'}
@@ -115,7 +116,7 @@ const tb=T.closest('[data-t]');if(tb){if(ivTimer)clearInterval(ivTimer);let s=+t
 if(T.closest('#ivshow')){ivSt.open=true;if(ivTimer){clearInterval(ivTimer);ivTimer=null}renderIv();return}
 if(T.closest('#ivfu')){ivSt.fu++;renderIv();return}
 const fb=T.closest('.fub');if(fb){ivSt.fa[+fb.dataset.i]=1;renderIv();return}
-const rl=T.closest('.rel');if(rl){const k=rl.dataset.k;if(LEC[k]){openLec(k,rl);return}const t=byId(k);if(!t)return;const html='<b>'+esc(t.kn)+'</b> — '+esc(t.d)+(t.dt?'<br>'+rich(t.dt):'');
+const rl=T.closest('.rel');if(rl){const k=rl.dataset.k;if(LEC[k]){openLec(k,rl);return}const t=byId(k);if(!t)return;const html='<b>'+esc(t.kn)+'</b> — '+esc(t.d)+(t.dt?'<br>'+richP(t.dt):'');
 if(ivMode==='list'){let box=rl.closest('.ans').querySelector('.relbox');if(!box){box=document.createElement('div');box.className='relbox';rl.closest('.rels').after(box)}box.innerHTML=html}else{ivSt.rel=ivSt.rel===html?null:html;renderIv()}return}
 const rt=T.closest('.rt');if(rt){const id=rt.closest('[data-q]').dataset.q;if(ivr[id]===rt.dataset.r)delete ivr[id];else ivr[id]=rt.dataset.r;store(IKEY,ivr);if(ivMode==='list'){const d=rt.closest('details');const o=d.open;renderIv();const nd=document.querySelector('.ivd[data-q="'+CSS.escape(id)+'"]');if(nd)nd.open=o}else renderIv();return}
 if(T.closest('#ivprev')){ivIdx--;ivReset();renderIv();return}
@@ -168,7 +169,7 @@ d.innerHTML='<p>이 강의, 이해됐나요?</p><button type="button" class="ok"
 function lecProgress(){const B=$('lecB'),m=B.scrollHeight-B.clientHeight;$('lecProg').style.width=(m>0?Math.min(100,B.scrollTop/m*100):100)+'%'}
 $('lecB').addEventListener('scroll',()=>{lecProgress();$('glpop').hidden=true},{passive:true});
 function glShow(btn){const t=byId(btn.dataset.k),P=$('glpop');if(!t)return;
-P.innerHTML='<button type="button" class="gx" aria-label="닫기">×</button><b>'+esc(t.kn)+'</b>'+esc(t.d)+(t.dt?'<p style="margin:6px 0 0;color:var(--mute);font-size:14px">'+rich(t.dt.length>260?t.dt.slice(0,260)+'…':t.dt)+'</p>':'');
+P.innerHTML='<button type="button" class="gx" aria-label="닫기">×</button><b>'+esc(t.kn)+'</b>'+esc(t.d)+(t.dt?'<p style="margin:6px 0 0;color:var(--mute);font-size:14px">'+richP(t.dt.length>260?t.dt.slice(0,260)+'…':t.dt)+'</p>':'');
 P.hidden=false;const S=$('lec').querySelector('.sheet-in').getBoundingClientRect(),b=btn.getBoundingClientRect();
 let top=b.bottom-S.top+6;const left=Math.max(12,Math.min(b.left-S.left,S.width-P.offsetWidth-12));
 if(top+P.offsetHeight>S.height-12)top=Math.max(12,b.top-S.top-P.offsetHeight-6);P.style.top=top+'px';P.style.left=left+'px'}
