@@ -1,0 +1,61 @@
+name: 빌드 · 검증 · 배포
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # 검증한 예제의 해시를 저장해 두고, 바뀐 예제만 다시 컴파일한다
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: verified-${{ hashFiles('content/lectures/*.md') }}
+          restore-keys: verified-
+
+      # 일부 러너 커널에서 ASan이 주소 공간 무작위화와 충돌하는 문제를 피한다
+      - name: ASan 준비
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: 강의 빌드 + C++ 예제 전부 컴파일 · 실행 (ASan/UBSan)
+        run: node tools/build-lectures.js --verify
+
+      - name: 브라우저 테스트 (Playwright)
+        run: |
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+          python tests/smoke_test.py
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
