@@ -25,6 +25,11 @@ jobs:
         with:
           node-version: 20
 
+      # 우분투 기본 파이썬은 pip 설치를 막아서(PEP 668) 별도 파이썬을 쓴다
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       # 검증한 예제의 해시를 저장해 두고, 바뀐 예제만 다시 컴파일한다
       - uses: actions/cache@v4
         with:
@@ -41,7 +46,7 @@ jobs:
 
       - name: 브라우저 테스트 (Playwright)
         run: |
-          pip install playwright==1.48.0
+          python -m pip install playwright==1.48.0
           python -m playwright install --with-deps chromium
           python tests/smoke_test.py
 
