@@ -62,7 +62,7 @@ const me={id:'t'+(uid++),label,depth};nodes.push(me);if(!kids.length){me.slot=le
 walk(d.tree,0);const gap=Math.max(56,maxW+14);
 return fig('<div class="scroll gwrap">'+svgGraph({n:nodes.map(n=>[n.id,n.slot*gap,n.depth*72,n.label]),e:edges,hs:d.hs,badge:d.badge})+'</div>',d.cap)}
 
-function dSteps(d){const n=d.frames.length;return'<figure class="dg steps" data-i="0"><div class="st-bar"><button type="button" class="st-prev" disabled>◀ 이전</button><span class="st-n">1 / '+n+'</span><button type="button" class="st-next"'+(n<2?' disabled':'')+'>다음 ▶</button></div>'+d.frames.map((f,i)=>'<div class="st-f"'+(i?' hidden':'')+'>'+(R[f.t]?R[f.t](f):'')+(f.note?'<p class="st-note"><b>'+(i+1)+'단계</b> '+inl(f.note)+'</p>':'')+'</div>').join('')+(d.cap?'<figcaption>'+inl(d.cap)+'</figcaption>':'')+'</figure>'}
+function dSteps(d){const n=d.frames.length;return'<figure class="dg steps" data-i="0"><div class="st-bar"><button type="button" class="st-prev" disabled>◀ 이전</button><span class="st-n">1 / '+n+'</span><button type="button" class="st-next"'+(n<2?' disabled':'')+'>다음 ▶</button>'+(n>1?'<button type="button" class="st-auto" aria-pressed="false">▶ 자동으로 넘기기</button>':'')+'</div>'+d.frames.map((f,i)=>'<div class="st-f"'+(i?' hidden':'')+'>'+(R[f.t]?R[f.t](f):'')+(f.note?'<p class="st-note"><b>'+(i+1)+'단계</b> '+inl(f.note)+'</p>':'')+'</div>').join('')+(d.cap?'<figcaption>'+inl(d.cap)+'</figcaption>':'')+'</figure>'}
 const R={array:dArray,table:dTable,flow:dFlow,stack:dStack,seq:dSeq,grid:dGrid,graph:dGraph,tree:dTree,steps:dSteps};
 function diagram(src){try{const d=JSON.parse(src);return(R[d.t]||(()=>''))(d)}catch(e){return''}}
 
@@ -83,6 +83,7 @@ function splitParas(s,lim){
   return out.length?out:[s];
 }
 window.splitParas=splitParas;
+function anim(src){try{const o=JSON.parse(src);if(!o.k)return'';const cap=o.cap||'';const lab=cap.replace(/[*`\[\]]/g,'');return'<figure class="dg anim" data-k="'+esc(o.k)+'" data-o="'+esc(JSON.stringify(o))+'"><div class="an-stage"><canvas role="img" aria-label="'+esc(lab||'애니메이션')+'"></canvas></div><div class="an-bar"></div>'+(cap?'<figcaption>'+inl(cap)+'</figcaption>':'')+'</figure>'}catch(e){return''}}
 function quiz(src){try{const q=JSON.parse(src);return'<details class="quiz"><summary><b>확인 문제</b> '+inl(q.q)+'</summary><div class="qa">'+splitParas(q.a).map(inl).join('<span class="pb"></span>')+'</div></details>'}catch(e){return''}}
 let TERM=()=>false;
 function meta(src){let m;try{m=JSON.parse(src)}catch(e){return''}const st=n=>'★'.repeat(n)+'☆'.repeat(3-n);
@@ -92,7 +93,7 @@ if(m.pre&&m.pre.length)h+='<h4>미리 알면 좋은 것</h4><ul class="pre">'+m.
 return h+'</section>'}
 function block(lines){let h='',i=0;
 while(i<lines.length){const L=lines[i];
-if(L.startsWith('```')){const kind=L.slice(3).trim();const buf=[];i++;while(i<lines.length&&!lines[i].startsWith('```'))buf.push(lines[i++]);i++;h+=kind==='diagram'?diagram(buf.join('\n')):kind==='quiz'?quiz(buf.join('\n')):kind==='meta'?meta(buf.join('\n')):code(buf.join('\n'));continue}
+if(L.startsWith('```')){const kind=L.slice(3).trim();const buf=[];i++;while(i<lines.length&&!lines[i].startsWith('```'))buf.push(lines[i++]);i++;h+=kind==='diagram'?diagram(buf.join('\n')):kind==='quiz'?quiz(buf.join('\n')):kind==='anim'?anim(buf.join('\n')):kind==='meta'?meta(buf.join('\n')):code(buf.join('\n'));continue}
 if(L.startsWith('?> ')){const title=L.slice(3);const buf=[];i++;while(i<lines.length&&lines[i].trim()!=='?>')buf.push(lines[i++]);i++;h+='<details class="basic"><summary><span>잠깐,</span> '+inl(title)+'</summary><div class="bb">'+block(buf)+'</div></details>';continue}
 if(L.startsWith('*> ')){h+='<p class="key">'+inl(L.slice(3))+'</p>';i++;continue}
 const im=/^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(L);if(im){h+='<figure class="dg img"><img src="'+esc(im[2])+'" alt="'+esc(im[1])+'" loading="lazy"><figcaption>'+inl(im[1])+'</figcaption></figure>';i++;continue}

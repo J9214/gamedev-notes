@@ -1,6 +1,7 @@
 """사이트를 로컬 서버로 띄워 브라우저에서 확인하는 스모크 테스트.
 
 - 모든 강의를 실제 렌더러로 그려 콘솔 오류(잘못된 SVG 좌표 등)가 없는지
+- 강의 속 애니메이션을 전부 붙여 처음부터 끝까지, 모드별로 그려 보기
 - 단어장 · 추가 학습 · 복습 · 모의면접 탭이 열리는지
 - 카드에서 강의를 열고 닫을 수 있는지
 사용법: python tests/smoke_test.py
@@ -48,12 +49,23 @@ def main():
             box.style.cssText = 'position:absolute;left:-99999px;width:900px';
             document.body.appendChild(box);
             let n = 0;
+            let anims = 0;
             for (const md of Object.values(L)) {
                 box.innerHTML = window.renderLecture(md, () => true, () => true, () => '');
+                window.initAnims(box);
+                for (const fig of box.querySelectorAll('figure.anim')) {
+                    const an = fig._an;
+                    if (!an) throw new Error('애니메이션이 붙지 않음: ' + fig.dataset.k);
+                    const d = an.dur();
+                    for (const u of [0, 0.25, 0.5, 0.75, 1]) an.seek(d * u);   // 처음부터 끝까지 그려 본다
+                    for (const b of fig.querySelectorAll('.an-seg button, .an-preset')) { b.click(); an.seek(an.dur()); }
+                    anims++;
+                }
+                window.stopAnims();
                 n++;
             }
             box.remove();
-            return n;
+            return [n, anims];
         }""")
 
         # 2) 탭 전환
@@ -69,7 +81,7 @@ def main():
         browser.close()
     httpd.shutdown()
 
-    print(f'카드 {cards}개, 강의 {rendered}개 렌더링, UI로 연 강의: {title}')
+    print(f'카드 {cards}개, 강의 {rendered[0]}개 렌더링, 애니메이션 {rendered[1]}개 실행, UI로 연 강의: {title}')
     if errors:
         print(f'오류 {len(errors)}건')
         for e in errors[:20]:

@@ -158,7 +158,7 @@ $('list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.ta
 const byId=id=>ALL.find(t=>kid(t)===id);
 function showLec(){const id=lecList[lecIdx],t=byId(id);if(!t)return;
 $('lecCat').textContent=t.cn+(t.l&&!learned[id]?' · 추가 학습':'');$('lecT').textContent=t.kn;$('lecSum').textContent=t.d;
-$('lecB').innerHTML=window.renderLecture?window.renderLecture(LEC[id],k=>!!LEC[k]&&!!byId(k),k=>!!byId(k),k=>NM[k]||''):'';lecDeco(id);$('glpop').hidden=true;$('lecBack').hidden=!lecHist.length;$('lecB').scrollTop=0;
+stopLecMotion();$('lecB').innerHTML=window.renderLecture?window.renderLecture(LEC[id],k=>!!LEC[k]&&!!byId(k),k=>!!byId(k),k=>NM[k]||''):'';lecDeco(id);if(window.initAnims)window.initAnims($('lecB'));$('glpop').hidden=true;$('lecBack').hidden=!lecHist.length;$('lecB').scrollTop=0;
 const p=byId(lecList[lecIdx-1]),n=byId(lecList[lecIdx+1]);
 $('lecPrev').disabled=!p;$('lecPrev').textContent=p?'← '+p.kn:'← 이전 강의';$('lecNext').disabled=!n;$('lecNext').textContent=n?n.kn+' →':'다음 강의 →'}
 
@@ -176,7 +176,12 @@ if(top+P.offsetHeight>S.height-12)top=Math.max(12,b.top-S.top-P.offsetHeight-6);
 $('glpop').addEventListener('click',e=>{if(e.target.closest('.gx'))$('glpop').hidden=true});
 function openLec(id,from){lecReturn=from||document.activeElement;lecList=pool().filter(t=>LEC[kid(t)]).map(kid);if(!lecList.includes(id))lecList=[id];lecIdx=lecList.indexOf(id);
 showLec();$('lec').hidden=false;document.body.classList.add('noscroll');$('lecX').focus()}
-function closeLec(){lecHist=[];$('lec').hidden=true;document.body.classList.remove('noscroll');if(lecReturn&&lecReturn.focus)lecReturn.focus()}
+function stepGo(f,i){const fr=[...f.querySelectorAll(':scope > .st-f')];i=Math.max(0,Math.min(fr.length-1,i));f.dataset.i=i;fr.forEach((x,j)=>x.hidden=j!==i);f.querySelector('.st-n').textContent=(i+1)+' / '+fr.length;f.querySelector('.st-prev').disabled=i===0;f.querySelector('.st-next').disabled=i===fr.length-1;return i<fr.length-1}
+function stepAuto(f,on){clearTimeout(f._auto);f._auto=0;const b=f.querySelector('.st-auto');if(!b)return;b.setAttribute('aria-pressed',String(!!on));b.textContent=on?'❚❚ 멈춤':'▶ 자동으로 넘기기';if(!on)return;
+const wait=()=>{const n=f.querySelector(':scope > .st-f:not([hidden]) .st-note');return Math.min(7000,1600+(n?n.textContent.length*42:0))};
+const next=()=>{if(stepGo(f,+f.dataset.i+1))f._auto=setTimeout(next,wait());else stepAuto(f,false)};f._auto=setTimeout(next,wait())}
+function stopLecMotion(){if(window.stopAnims)window.stopAnims();document.querySelectorAll('#lecB .steps').forEach(f=>{clearTimeout(f._auto);f._auto=0})}
+function closeLec(){stopLecMotion();lecHist=[];$('lec').hidden=true;document.body.classList.remove('noscroll');if(lecReturn&&lecReturn.focus)lecReturn.focus()}
 $('lecX').addEventListener('click',closeLec);
 $('lec').addEventListener('click',e=>{if(e.target===$('lec'))closeLec()});
 document.addEventListener('keydown',e=>{if($('lec').hidden)return;if(e.key==='Escape'){if(!$('glpop').hidden){$('glpop').hidden=true;return}closeLec()}else if(e.key==='ArrowRight'&&!$('lecNext').disabled&&!e.target.closest('input,.steps'))$('lecNext').click();else if(e.key==='ArrowLeft'&&!$('lecPrev').disabled&&!e.target.closest('input,.steps'))$('lecPrev').click()});
@@ -186,7 +191,8 @@ $('lecNext').addEventListener('click',()=>{if(lecIdx<lecList.length-1){lecIdx++;
 $('lecB').addEventListener('click',e=>{const gl=e.target.closest('.gl');if(gl){glShow(gl);return}$('glpop').hidden=true;
 const tc=e.target.closest('.toc button');if(tc){const h=document.getElementById(tc.dataset.h);if(h)$('lecB').scrollTo({top:h.offsetTop-12,behavior:'smooth'});return}
 const ld=e.target.closest('.lecdone button');if(ld){const id=lecList[lecIdx];srsMark(id,+ld.dataset.g);stats();const r=srs[id];ld.parentElement.querySelector('small').textContent=(+ld.dataset.g?'좋아요! ':'알겠어요. ')+'복습 탭에서 '+(r.due<=today()?'오늘':days(r.due)+'일 뒤')+' 다시 보여 드릴게요.';return}
-const st=e.target.closest('.st-prev,.st-next');if(st){const f=st.closest('.steps'),fr=[...f.querySelectorAll(':scope > .st-f')];let i=+f.dataset.i+(st.classList.contains('st-next')?1:-1);i=Math.max(0,Math.min(fr.length-1,i));f.dataset.i=i;fr.forEach((x,j)=>x.hidden=j!==i);f.querySelector('.st-n').textContent=(i+1)+' / '+fr.length;f.querySelector('.st-prev').disabled=i===0;f.querySelector('.st-next').disabled=i===fr.length-1;return}
+const sa=e.target.closest('.st-auto');if(sa){const f=sa.closest('.steps');if(f._auto)stepAuto(f,false);else{if(+f.dataset.i>=f.querySelectorAll(':scope > .st-f').length-1)stepGo(f,0);stepAuto(f,true)}return}
+const st=e.target.closest('.st-prev,.st-next');if(st){const f=st.closest('.steps');stepAuto(f,false);stepGo(f,+f.dataset.i+(st.classList.contains('st-next')?1:-1));return}
 const xr=e.target.closest('.xref');if(xr){const k=xr.dataset.k;if(LEC[k]&&byId(k)){lecHist.push({list:lecList,idx:lecIdx,top:$('lecB').scrollTop});lecList=[k];lecIdx=0;showLec()}return}
 const b=e.target.closest('.copy');if(!b)return;const txt=b.parentElement.querySelector('pre').textContent;
 const done=ok=>{b.textContent=ok?'복사됨':'복사 실패';setTimeout(()=>{b.textContent='복사'},1500)};

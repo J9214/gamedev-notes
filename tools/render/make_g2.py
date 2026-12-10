@@ -18,12 +18,12 @@ def tonemap(c):
 
 # ---------- 섀도 맵 ----------
 def shadow_panels():
-    W, H = PANEL; SS = 2
+    W, H = PANEL; SS = 3
     Ld = norm(np.array([-0.55, -1.0, -0.35]))           # 빛이 진행하는 방향
     meshes = [plane(10, 10, -0.5, 5, n=30),
               box(1.2, 1.6, 1.2).transformed(translate(-0.6, 0.3, 0.2) @ rot_y(25)),
               uv_sphere(32, 16, 0.6).transformed(translate(1.2, 0.1, 0.9))]
-    cols = [(0.85, 0.86, 0.88), (0.3, 0.62, 0.66), (0.88, 0.36, 0.48)]
+    cols = [(0.80, 0.86, 0.89), (0.13, 0.55, 0.58), (0.90, 0.28, 0.45)]
     # 1) 빛에서 본 깊이 = 섀도 맵
     LV = look_at(-Ld * 10, (0, 0, 0), (0, 1, 0))
     LP = ortho(4.2, 4.2, 1, 25)
@@ -44,14 +44,14 @@ def shadow_panels():
                 tx = np.clip(((nd[:, 0] * 0.5 + 0.5) * SM).astype(int), 0, SM - 1)
                 ty = np.clip(((1 - (nd[:, 1] * 0.5 + 0.5)) * SM).astype(int), 0, SM - 1)
                 lit = (nd[:, 2] - bias) <= smap[ty, tx] + 1e-12
-                ndl = np.clip(N @ (-Ld), 0, 1)
-                return np.asarray(col) * (0.25 + 0.75 * (ndl * lit))[:, None]
+                return lambert(N, -Ld, col, 0.25, spec=0.15 if col != cols[0] else 0) * (0.45 + 0.55 * lit)[:, None]
             r.draw(m, VP, shade)
         return r.image(SS)
     d = smap.copy(); fin = np.isfinite(d)
     g = np.zeros_like(d); g[fin] = 1 - (d[fin] - d[fin].min()) / (np.ptp(d[fin]) + 1e-9)
-    im1 = Image.fromarray((g * 255).astype(np.uint8)).resize((H, H), Image.NEAREST).convert('RGB')
-    canvas = Image.new('RGB', (W, H), (20, 22, 28)); canvas.paste(im1, ((W - H) // 2, 0))
+    slate = np.array([0.05, 0.14, 0.18]); gm = slate * (1 - g[..., None]) + np.array([0.98, 0.99, 1.0]) * g[..., None]
+    im1 = Image.fromarray((gm * 255).astype(np.uint8)).resize((H, H), Image.NEAREST).convert('RGB')
+    canvas = Image.new('RGB', (W, H), (13, 36, 46)); canvas.paste(im1, ((W - H) // 2, 0))
     save(row([label(canvas, '① 빛에서 본 깊이 (섀도 맵 96×96)'),
               label(render(0.0), '② 바이어스 없음: 그림자 여드름'),
               label(render(0.012), '③ 바이어스 적용')]), os.path.join(OUT, 'shadow.webp'))
@@ -108,18 +108,19 @@ def pbr_panel():
 
 # ---------- 디퍼드: G-버퍼 ----------
 def deferred_panels():
-    W, H = 300, 225; SS = 2
+    W, H = 300, 225; SS = 3
     view = look_at((0, 4.5, 7), (0, 0, 0)); proj = perspective(45, W / H, 0.5, 30); VP = proj @ view
     rng = np.random.default_rng(3)
-    objs = [(plane(12, 12, -0.5, 6, n=24), (0.75, 0.75, 0.76))]
+    fl = plane(12, 12, -0.5, 6, n=24); fl.fade = False                 # G-버퍼는 데이터라 페이드 없이
+    objs = [(fl, (0.78, 0.83, 0.86))]
     for i in range(7):
         x, z = rng.uniform(-3, 3), rng.uniform(-3, 2)
-        c = [(0.88, 0.36, 0.48), (0.3, 0.62, 0.66), (0.95, 0.66, 0.25), (0.6, 0.6, 0.62)][i % 4]
+        c = [(0.90, 0.28, 0.45), (0.13, 0.55, 0.58), (0.96, 0.66, 0.20), (0.55, 0.62, 0.68)][i % 4]
         m = box(0.9, rng.uniform(0.8, 2.0), 0.9).transformed(translate(x, 0.3, z) @ rot_y(rng.uniform(0, 90))) if i % 2 else uv_sphere(24, 12, 0.55).transformed(translate(x, 0.05, z))
         objs.append((m, c))
     lo, hi = np.array([-7, -1, -7.0]), np.array([7, 4, 7.0])
     def gpass(kind):
-        r = Raster(W * SS, H * SS, (0, 0, 0))
+        r = Raster(W * SS, H * SS, (0.05, 0.14, 0.18))
         for m, c in objs:
             if kind == 'albedo': f = lambda P, N, UV, t, c=c: np.tile(c, (len(P), 1))
             elif kind == 'normal': f = lambda P, N, UV, t: N * 0.5 + 0.5
@@ -137,18 +138,20 @@ def deferred_panels():
         ndl = np.clip(np.sum(Nn * Ln, -1, keepdims=True), 0, 1)
         acc += A * lc * ndl * (2.2 / (1 + d2 * 0.9))
     acc += A * 0.06
-    fin = np.where(valid[..., None], tonemap(acc), 0.06)
+    slate = np.array([0.05, 0.14, 0.18])
+    fin = np.where(valid[..., None], tonemap(acc), slate)
     depth = rp.depth.copy(); z = np.zeros_like(depth)
     z[valid] = 1 - (depth[valid] - depth[valid].min()) / (np.ptp(depth[valid]) + 1e-9)
     def im(a): return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((W, H), Image.LANCZOS)
+    zc = np.where(valid[..., None], slate * (1 - z[..., None]) + 0.98 * z[..., None], slate)
     save(row([label(im(A), '① 알베도', size=15), label(im(rn.color), '② 법선', size=15),
-              label(im(np.repeat(z[..., None], 3, 2)), '③ 깊이', size=15), label(im(fin), '④ 조명 18개 합성', size=15)], gap=8),
+              label(im(zc), '③ 깊이', size=15), label(im(fin), '④ 조명 18개 합성', size=15)], gap=8),
          os.path.join(OUT, 'deferred.webp'))
 
 
 # ---------- 프러스텀 / 오클루전 ----------
 def frustum_panels():
-    W, H = PANEL; SS = 2
+    W, H = PANEL; SS = 3
     objs = [(-2.6, -3.0), (0.2, -3.8), (2.2, -2.2), (-0.6, -1.0), (3.4, -0.6), (-5.6, -1.2), (5.9, -3.2), (-2.9, 1.9), (0.2, -6.8)]
     wall = (0.2, -5.4, 3.2)                              # 오클루전용 벽 (x, z, 폭)
     cam = np.array([0, 1.5, 4.0]); fov = 60
@@ -183,12 +186,13 @@ def frustum_panels():
     im1 = label(img, '① 위에서 본 시야(프러스텀)')
     # ② 카메라 화면
     r = Raster(W * SS, H * SS, BG); L = (-0.5, 0.9, 0.5)
-    r.draw(plane(20, 20, -0.5, 10, n=30), VP, lambda P_, N, UV, t: lambert(N, L, (0.84, 0.85, 0.87), 0.3))
-    r.draw(box(wall[2], 2.4, 0.3).transformed(translate(wall[0], 0.7, wall[1])), VP, lambda P_, N, UV, t: lambert(N, L, (0.35, 0.36, 0.4), 0.3))
-    for x, z in objs:
-        if inside(x, z):
-            col = (0.49, 0.41, 0.9) if occluded(x, z) else (0.06, 0.52, 0.5)
-            r.draw(box(0.9, 1.2, 0.9).transformed(translate(x, 0.1, z)), VP, lambda P_, N, UV, t, col=col: lambert(N, L, col, 0.3))
+    wallm = box(wall[2], 2.4, 0.3).transformed(translate(wall[0], 0.7, wall[1]))
+    boxes = [(box(0.9, 1.2, 0.9).transformed(translate(x, 0.1, z)), (0.49, 0.41, 0.9) if occluded(x, z) else (0.06, 0.52, 0.5)) for x, z in objs if inside(x, z)]
+    r.add_casters([wallm] + [m for m, _ in boxes], L)
+    r.draw(plane(20, 20, -0.5, 10, n=30), VP, lambda P_, N, UV, t: lambert(N, L, (0.80, 0.86, 0.89), 0.3, spec=0))
+    r.draw(wallm, VP, lambda P_, N, UV, t: lambert(N, L, (0.20, 0.27, 0.31), 0.3))
+    for m, col in boxes:
+        r.draw(m, VP, lambda P_, N, UV, t, col=col: lambert(N, L, col, 0.3))
     im2 = label(r.image(SS), '② 카메라 화면')
     save(row([im1, im2]), os.path.join(OUT, 'frustum.webp'))
 

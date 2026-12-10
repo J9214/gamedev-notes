@@ -2,7 +2,7 @@
 // content/lectures/*.md → site/lectures.json
 //
 // 각 강의는 `@@@ 분야|용어` 줄로 시작한다. 빌드하면서 다음을 검사하고, 하나라도 틀리면 실패(exit 1)한다.
-//  - ```meta / ```quiz / ```diagram 블록이 올바른 JSON인지
+//  - ```meta / ```quiz / ```diagram / ```anim 블록이 올바른 JSON인지 (anim은 site/anim.js에 있는 종류인지도)
 //  - 그림 파일이 site/ 아래에 실제로 있는지, 기초 상자(?>)가 짝이 맞는지
 //  - [[분야:용어]] 링크가 강의나 용어 데이터에 있는지
 //  - --verify: 모든 ```cpp 예제를 ASan/UBSan으로 컴파일 · 실행해서 `// 출력:` 주석과 같은지
@@ -30,8 +30,11 @@ const norm = s => s.trim().split(/\s+/).join(' ');
 let cache = {};
 try { cache = JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch (e) { /* 첫 빌드 */ }
 
+// site/anim.js에 정의된 애니메이션 종류 (DEFS.이름 = { ... })
+const ANIM_KINDS = new Set((fs.readFileSync(path.join(SITE, 'anim.js'), 'utf8').match(/^  DEFS\.(\w+) = \{/gm) || []).map(x => x.match(/DEFS\.(\w+)/)[1]));
+
 const lectures = {};
-let diagrams = 0, examples = 0, verified = 0;
+let diagrams = 0, examples = 0, verified = 0, animations = 0;
 
 for (const file of fs.readdirSync(SRC).filter(f => f.endsWith('.md')).sort()) {
   const parts = fs.readFileSync(path.join(SRC, file), 'utf8').split(/^@@@ /m).slice(1);
@@ -50,6 +53,9 @@ for (const file of fs.readdirSync(SRC).filter(f => f.endsWith('.md')).sort()) {
     }
     for (const m of body.matchAll(/```diagram\n([\s\S]*?)\n```/g)) {
       try { checkDiagram(JSON.parse(m[1])); diagrams++; } catch (e) { fail(key, `diagram: ${e.message}`); }
+    }
+    for (const m of body.matchAll(/```anim\n([\s\S]*?)\n```/g)) {
+      try { const q = JSON.parse(m[1]); if (!ANIM_KINDS.has(q.k)) throw new Error(`없는 애니메이션 종류: ${q.k}`); animations++; } catch (e) { fail(key, `anim: ${e.message}`); }
     }
     for (const m of body.matchAll(/^!\[[^\]]*\]\(([^)]+)\)$/gm)) {
       if (!fs.existsSync(path.join(SITE, m[1]))) fail(key, `그림 없음: ${m[1]}`);
@@ -78,7 +84,7 @@ for (const [key, body] of Object.entries(lectures)) {
 fs.writeFileSync(OUT, JSON.stringify(lectures));
 if (VERIFY) { fs.mkdirSync(path.dirname(CACHE), { recursive: true }); fs.writeFileSync(CACHE, JSON.stringify(cache)); }
 
-console.log(`강의 ${Object.keys(lectures).length}개, 다이어그램 ${diagrams}개, C++ 예제 ${examples}개` +
+console.log(`강의 ${Object.keys(lectures).length}개, 다이어그램 ${diagrams}개, 애니메이션 ${animations}개, C++ 예제 ${examples}개` +
   (VERIFY ? ` (검증 ${verified}개 실행, 나머지는 캐시)` : ' (--verify 없이 빌드: 예제는 실행하지 않음)'));
 if (errors.length) {
   console.error(`\n실패 ${errors.length}건`);

@@ -79,9 +79,36 @@ int main() { std::cout << 1 + 2 << '\n'; }
 | `stack` | `s`: [[이름, 설명]] (위가 꼭대기), `hl` |
 | `grid` | `g`: 문자열 줄 목록 |
 | `tree` | `tree`: [글자, 자식…], `hs` 강조 |
-| `steps` | `frames`: 위 다이어그램들의 목록. 각 프레임에 `note`. '다음' 버튼으로 넘김 |
+| `steps` | `frames`: 위 다이어그램들의 목록. 각 프레임에 `note`. '다음' 버튼이나 자동 넘기기로 봄 |
 
 모든 다이어그램에 `cap`(아래 설명)과 `note`(단계 설명)를 붙일 수 있습니다.
+
+### 애니메이션
+
+````text
+```anim
+{"k":"grid","mode":"dij","cap":"그림 아래 설명"}
+```
+````
+
+`k`는 `site/anim.js`에 정의된 종류여야 합니다(빌드에서 검사). `mode`로 처음 보여 줄 모드를, 슬라이더 id로 초깃값을 줄 수 있습니다.
+
+| `k` | 내용 | 모드 · 조절 값 |
+|---|---|---|
+| `interp` | 스냅숏 그대로 / 보간 / 외삽 비교 | `delay` 보간 지연, `gap` 스냅숏 간격 |
+| `predict` | 클라이언트 예측과 서버 보정 | `rtt` 핑, 모드 `off` · `wall` |
+| `lagcomp` | 지연 보상 (되감아 판정) | `rtt` 핑 |
+| `tcpudp` | 패킷 하나를 잃었을 때 TCP와 UDP | |
+| `slerp` | Lerp 후 정규화 vs Slerp | |
+| `gimbal` | 요 · 피치 · 롤 고리 직접 돌리기 | `yaw`, `pitch`, `roll` |
+| `tunnel` | 터널링과 CCD | `v` 속도, `th` 벽 두께, 모드 `disc` · `ccd` |
+| `integrate` | 명시적 / 반암시적 오일러 점프 높이 | `fps` |
+| `steer` | Seek · Arrive · Flee | `force` 조향력 |
+| `grid` | 격자 탐색 | 모드 `bfs` · `dij` · `astar` |
+| `sort` | 정렬 | 모드 `quick` · `merge` · `bubble` |
+| `sched` | FCFS · SJF · 라운드 로빈 | `q` 시간 조각 |
+
+새 애니메이션은 `anim.js`에 `DEFS.이름 = { h, dur, params, modes, init(s), draw(g, s, t) }`를 추가합니다. `draw`는 시각 `t`만으로 그림 전체를 그려야 합니다(이전 프레임 상태에 기대지 않기). 그래야 슬라이더로 아무 시점이나 볼 수 있습니다.
 
 ## 그래픽스 그림
 

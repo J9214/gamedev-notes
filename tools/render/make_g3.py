@@ -51,7 +51,7 @@ AMBER = (0.97, 0.7, 0.25)
 
 
 def gimbal(yaw, pitch, roll, title, note):
-    W, H = PANEL; SS = 2
+    W, H = PANEL; SS = 3
     view = look_at((3.5, 3.1, 4.4), (0, -0.05, 0)); proj = perspective(42, W / H, 0.5, 30); VP = proj @ view
     Lt = norm(np.array([0.5, 0.9, 0.7]))
     O = rot_y(yaw); Mi = O @ rot_x(pitch); In = Mi @ rot_z(roll)
