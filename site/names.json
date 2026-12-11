@@ -192,5 +192,22 @@
 "proc|폴리싱 / 최적화": "폴리싱 (Polishing) / 최적화",
 "proc|Git 브랜치 전략": "Git 브랜치 전략 (Git Branch Strategy)",
 "proc|크래시 덤프 · 콜 스택 분석": "크래시 덤프 · 콜 스택 분석 (Crash Dump · Call Stack)",
-"proc|자동화 테스트": "자동화 테스트 (Automated Test)"
+"proc|자동화 테스트": "자동화 테스트 (Automated Test)",
+"gfx|안티에일리어싱": "안티에일리어싱 (Anti-aliasing)",
+"gfx|감마 보정과 선형 공간": "감마 보정과 선형 공간 (Gamma Correction & Linear Space)",
+"gfx|HDR과 톤 매핑": "HDR과 톤 매핑 (HDR & Tone Mapping)",
+"gfx|포스트 프로세싱": "포스트 프로세싱 (Post-processing)",
+"gfx|백페이스 컬링": "백페이스 컬링 (Back-face Culling)",
+"gfx|텍스처 압축": "텍스처 압축 (Texture Compression)",
+"gfx|베지어 곡선": "베지어 곡선 (Bézier Curve)",
+"cpp|코루틴": "코루틴 (Coroutine)",
+"ue|게임플레이 태그": "게임플레이 태그 (Gameplay Tag)",
+"ue|애셋 매니저": "애셋 매니저 (Asset Manager)",
+"ue|머티리얼 인스턴스": "머티리얼 인스턴스 (Material Instance)",
+"ue|나이아가라": "나이아가라 (Niagara)",
+"ue|Chaos 물리": "Chaos 물리 (Chaos Physics)",
+"game|난수와 시드": "난수와 시드 (Random Numbers & Seed)",
+"game|유틸리티 AI": "유틸리티 AI (Utility AI)",
+"proc|CPU 바운드 vs GPU 바운드": "CPU 바운드 vs GPU 바운드 (CPU-bound vs GPU-bound)",
+"proc|프레임 타임 읽기": "프레임 타임 읽기 (Reading Frame Time)"
 }

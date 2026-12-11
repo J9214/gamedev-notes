@@ -22,15 +22,19 @@ $('cMain').textContent=m.length;const td=today();$('cReview').textContent=m.filt
 function chips(){const n=tab==='iv'?id=>ivAll().filter(q=>id==='all'||q.c===id).length:id=>ALL.filter(t=>id==='all'||t.c===id).length;
 $('chips').innerHTML=[{id:'all',n:'전체'}].concat(S).filter(c=>c.id==='all'||n(c.id)>0||cat===c.id).map(c=>'<button class="chip" type="button" data-c="'+c.id+'" aria-pressed="'+(cat===c.id)+'">'+esc(c.n)+'<small>'+n(c.id)+'</small></button>').join('')}
 function card(t,q){const id=kid(t),on=!!known[id];
-let h='<article class="c'+(t.f==='w'?' w':'')+(on?' k':'')+'" data-id="'+esc(id)+'" tabindex="0"><h3 class="lat">'+hl(t.kn,q)+(t.f==='i'?' <span title="면접 단골" style="font-size:12px;color:var(--mute);font-weight:400">· 면접</span>':'')+'</h3><p>'+hl(t.d,q)+'</p>';
-if(t.dt)h+='<p class="dt">'+hl(t.dt,q,1)+'</p><button class="mo" type="button" aria-expanded="false">자세히 ▾</button>';
+const tg=(t.f==='w'?'<span class="wn">헷갈리기 쉬움</span>':'')+(t.f==='i'?'<span>면접 단골</span>':'');
+let h='<article class="c'+(t.f==='w'?' w':'')+(on?' k':'')+'" data-id="'+esc(id)+'" tabindex="0">'+Cover.html(id,LEC[id],tg)+'<div class="cb"><h3 class="lat">'+hl(t.kn,q)+'</h3><p>'+hl(t.d,q)+'</p>';
+if(t.dt)h+='<p class="dt">'+hl(t.dt,q,1)+'</p>';
 if(t.x)h+='<div class="n">⚠ '+esc(t.x)+'</div>';
-if(LEC[id])h+='<button class="lecb" type="button">강의 보기 ▸</button>';
-h+='<button class="ck" type="button" aria-label="외웠어요 표시" aria-pressed="'+on+'">✓</button>';
+let a='';
+if(t.dt)a+='<button class="mo" type="button" aria-expanded="false">자세히 ▾</button>';
+if(LEC[id])a+='<button class="lecb" type="button">강의 보기 ▸</button>';
+if(a)h+='<div class="ca">'+a+'</div>';
+h+='</div><button class="ck" type="button" aria-label="외웠어요 표시" aria-pressed="'+on+'">✓</button>';
 return h+'</article>'}
 function render(){if(tab==='review'){renderReview();return}if(tab==='iv'){renderIv();return}const q=$('q').value.trim();const P=pool();
 if(!P.length){$('list').innerHTML='<p class="empty">조건에 맞는 용어가 없어요. 검색어나 필터를 바꿔 보세요.</p>';return}
-$('list').innerHTML=S.map(c=>{const r=P.filter(t=>t.c===c.id);if(!r.length)return'';return'<section class="sec" id="s-'+c.id+'"><div class="sh"><h2>'+esc(c.n)+'</h2><p>'+r.length+'개</p>'+'</div><div class="grid">'+r.map(t=>card(t,q)).join('')+'</div></section>'}).join('')}
+$('list').innerHTML=S.map(c=>{const r=P.filter(t=>t.c===c.id);if(!r.length)return'';return'<section class="sec" id="s-'+c.id+'" data-cat="'+c.id+'"><div class="sh"><h2>'+esc(c.n)+'</h2><p>'+r.length+'개</p>'+'</div><div class="grid">'+r.map(t=>card(t,q)).join('')+'</div></section>'}).join('')}
 function setMode(m){mode=m;document.body.classList.toggle('det',m==='d');$('vR').setAttribute('aria-pressed',m==='r');$('vD').setAttribute('aria-pressed',m==='d');store(MKEY,m);if(cur&&!$('bdef').classList.contains('hid'))$('bdet').hidden=m!=='d'}
 function tabUI(){document.body.classList.toggle('rv',tab==='review');document.body.classList.toggle('ivtab',tab==='iv');[['tMain','main'],['tReview','review'],['tIv','iv']].forEach(([i,v])=>$(i).setAttribute('aria-selected',tab===v))}
 function setTab(t){tab=t;tabUI();store(TKEY,t);cat='all';if(t==='review')rvBuild();if(t==='iv'){ivIdx=0;ivReset()}chips();render();if(t==='review'&&$('rvc'))$('rvc').focus({preventScroll:true})}
@@ -121,6 +125,7 @@ if(tab==='review'&&rvCur){if((e.key===' '||e.key==='Enter')&&!rvShow&&!e.target.
 else if(tab==='iv'&&ivMode==='one'&&!e.target.closest('button')){if(e.key==='ArrowRight'&&$('ivnext')&&!$('ivnext').disabled)$('ivnext').click();else if(e.key==='ArrowLeft'&&$('ivprev')&&!$('ivprev').disabled)$('ivprev').click()}});
 
 function start(D){
+Cover.init();
 S=D.map(c=>({id:c.id,n:c.n,t:c.t.map(r=>({c:c.id,cn:c.n,k:r[0],kn:NM[c.id+'|'+r[0]]||r[0],d:r[1],f:r[2]||'',x:r[3]||'',dt:r[4]||''}))}));
 ALL=S.flatMap(c=>c.t);
 setMode(mode);tabUI();if(tab==='review')rvBuild();

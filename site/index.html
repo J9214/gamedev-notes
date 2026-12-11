@@ -137,15 +137,30 @@ main{padding:8px max(5vw,16px) 64px}
 .sh h2{font-size:24px;letter-spacing:-.01em;margin:0}
 .sh p{margin:0;font-size:13px;color:var(--mute)}
 .sh a{font-size:13px;color:var(--mute)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:10px}
-.c{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 44px 12px 14px;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,264px),1fr));gap:16px}
+.c{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:default}
+.c:hover{border-color:color-mix(in srgb,var(--h,var(--ink)) 55%,var(--line))}
+.cv{position:relative;flex:none;height:92px;background:color-mix(in srgb,var(--h,#5a5fd8) 13%,var(--card));border-bottom:1px solid color-mix(in srgb,var(--h,#5a5fd8) 28%,var(--line))}
+.cv::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--h,#5a5fd8) 74%,var(--ink));opacity:.62;-webkit-mask:var(--m) var(--x,0) var(--y,0)/640px 240px repeat;mask:var(--m) var(--x,0) var(--y,0)/640px 240px repeat}
+.cv.im::before{display:none}
+.cv{overflow:hidden}
+.cv img{position:absolute;left:0;top:-24%;width:100%;height:148%;object-fit:cover}
+.cvt{position:absolute;left:10px;right:52px;bottom:9px;display:flex;flex-wrap:wrap;gap:4px}
+.cvt span{font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;background:var(--card);color:color-mix(in srgb,var(--h,#5a5fd8) 68%,var(--ink))}
+.cvt .wn{background:var(--pink);color:#fff}
+.cvt .nw{background:var(--ok);color:var(--bg)}
+.cb{display:flex;flex-direction:column;flex:1;padding:12px 14px 14px}
+.ca{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:auto;padding-top:12px}
+.ca .mo,.ca .lecb,.ca .done,.ca .undo{margin:0}
+.sh h2::before{content:"";display:inline-block;width:12px;height:12px;margin-right:9px;border-radius:3px;background:var(--h,var(--ink))}
+@media(max-width:560px){.cv{height:68px}}
 .c.w{border-color:color-mix(in srgb,var(--pink) 55%,var(--line))}
 .c{overflow-wrap:anywhere}
-.c h3{font-size:16px;margin:0 0 2px;line-height:1.35}
+.c h3{font-size:17px;margin:0 0 4px;line-height:1.35}
 .c p{margin:0;font-size:15px;color:color-mix(in srgb,var(--ink) 82%,var(--bg))}
 .c .n{margin-top:6px;font-size:13.5px;color:var(--pink);font-weight:500}
 .c.k{opacity:.55}
-.ck{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer;color:var(--mute);font-size:16px;line-height:1}
+.ck{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:10px;border:1px solid color-mix(in srgb,var(--h,var(--ink)) 28%,var(--line));background:var(--card);cursor:pointer;color:var(--mute);font-size:16px;line-height:1}
 .ck[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
 body.hide .c:not(.open) p,body.hide .c:not(.open) .n{color:transparent;text-shadow:0 0 10px color-mix(in srgb,var(--ink) 40%,transparent);user-select:none}
 body.hide .c{cursor:pointer}
@@ -384,6 +399,7 @@ figure.img img{display:block;max-width:100%;height:auto;margin:0 auto;border-rad
 </div>
 <script src="lec.js"></script>
 <script src="anim.js"></script>
+<script src="cover.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
